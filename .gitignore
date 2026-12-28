@@ -17,6 +17,9 @@ dist-ssr
 .env.*
 !.env.example
 
+# Design references (not needed for the live site)
+references/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

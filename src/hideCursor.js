@@ -1,5 +1,5 @@
 /** 使用 public 下 32×32 透明 PNG（比 data-uri / cursor:none 在 Windows 上更稳） */
-const HIDDEN_CURSOR = 'url("/hidden-cursor.png") 0 0, none'
+const HIDDEN_CURSOR = `url("${import.meta.env.BASE_URL}hidden-cursor.png") 0 0, none`
 
 /**
  * 强制隐藏页面光标（含 Pixi 事件系统改写）

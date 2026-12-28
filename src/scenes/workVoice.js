@@ -11,7 +11,7 @@ export function createWorkVoiceScene() {
       '作品文案稍后接入。左侧切分图请放到对应资源目录后刷新即可看见。',
       '悬停左侧画面可看色块活动；第三层入口稍后接入。',
     ],
-    mosaicUrl: '/assets/layer-2/voice/mosaic-source.png',
+    mosaicUrl: `${import.meta.env.BASE_URL}assets/layer-2/voice/mosaic-source.png`,
     palette: {
       bg: 0x121a18,
       kite: 0xf5fff9,

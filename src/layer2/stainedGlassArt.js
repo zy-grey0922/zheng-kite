@@ -4,7 +4,7 @@ import { createCrayonTexture } from '../paperTexture.js'
 import { loadMosaicSource } from './mosaicSource.js'
 import { buildGlassShards } from './glassMesh.js'
 
-const DEFAULT_SOURCE_URL = '/assets/layer-2/mao-dao/mosaic-source.png'
+const DEFAULT_SOURCE_URL = `${import.meta.env.BASE_URL}assets/layer-2/mao-dao/mosaic-source.png`
 const LEAD = 0x1a2e24
 
 /**

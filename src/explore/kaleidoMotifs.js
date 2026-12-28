@@ -50,7 +50,7 @@
  * @typedef {ProcMotif|SpriteMotif} KaleidoMotif
  */
 
-const MOTIF_DIR = '/assets/layer-1/kaleido-motifs'
+const MOTIF_DIR = `${import.meta.env.BASE_URL}assets/layer-1/kaleido-motifs`
 
 /**
  * @param {string} id 如 p1

@@ -24,10 +24,11 @@ const EDGE_ALT = 0xc5e6f8
 const ALPHA_BLUE = 0.62
 const ALPHA_WHITE = 0.78
 
+const BASE = import.meta.env.BASE_URL
 const ASSET = {
-  front: '/assets/layer-0/girl/girl-front.png',
-  left: '/assets/layer-0/girl/girl-left.png',
-  right: '/assets/layer-0/girl/girl-right.png',
+  front: `${BASE}assets/layer-0/girl/girl-front.png`,
+  left: `${BASE}assets/layer-0/girl/girl-left.png`,
+  right: `${BASE}assets/layer-0/girl/girl-right.png`,
 }
 
 /**
