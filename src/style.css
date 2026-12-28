@@ -49,6 +49,11 @@ body {
   cursor: none;
 }
 
+/* 万花筒阶段恢复系统鼠标，方便点作品入口 */
+.scene-opening.is-kaleido .opening-stage canvas {
+  cursor: auto;
+}
+
 .opening-hud {
   position: fixed;
   inset: 0;

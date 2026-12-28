@@ -87,7 +87,7 @@ export function createOpeningScene() {
     // 从作品页返回：跳过开场，直接落到离开时的万花筒进度
     const pendingResume = takeExploreResume()
     if (pendingResume) {
-      stopHideCursor = hideCursor(localApp)
+      // 直接进万花筒：保留系统鼠标，便于点作品入口
       hud = createHud()
       root.appendChild(hud)
       const k = createKaleidoscope(localApp, { centerYRatio: 0.46 })
@@ -213,6 +213,13 @@ export function createOpeningScene() {
     kaleido = k
     transitioning = true
 
+    // 万花筒阶段恢复系统鼠标（开场动画里藏过光标）
+    if (stopHideCursor) {
+      stopHideCursor()
+      stopHideCursor = null
+    }
+    sceneRoot?.classList.add('is-kaleido')
+
     // 彻底关掉开场层 + 停止浅蓝↔白自动对换（否则会跟滚轮配色抢背景）
     background?.setAutoSwapEnabled?.(false)
     if (background?.root) {
@@ -293,6 +300,7 @@ export function createOpeningScene() {
     }
     promptReady = false
     navApi = null
+    sceneRoot?.classList.remove('is-kaleido')
     sceneRoot = null
 
     hud?.remove()
