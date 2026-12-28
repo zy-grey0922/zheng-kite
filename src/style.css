@@ -890,9 +890,48 @@ body {
   color: rgba(200, 210, 220, 0.78);
 }
 
+.layer2-enter {
+  appearance: none;
+  display: inline-block;
+  margin-top: 1.6em;
+  padding: 0.65em 1.15em;
+  border: 1px solid rgba(36, 64, 48, 0.28);
+  background: transparent;
+  color: rgba(26, 48, 36, 0.92);
+  font: 500 14px/1.2 var(--ui-font);
+  letter-spacing: 0.16em;
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 1s ease 0.36s,
+    transform 1s ease 0.36s,
+    border-color 0.2s ease,
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.layer2-ui--dark .layer2-enter {
+  border-color: rgba(232, 238, 245, 0.28);
+  color: rgba(245, 248, 252, 0.92);
+}
+
+.layer2-enter:hover {
+  border-color: rgba(36, 64, 48, 0.55);
+  background: rgba(36, 64, 48, 0.06);
+}
+
+.layer2-ui--dark .layer2-enter:hover {
+  border-color: rgba(234, 90, 72, 0.7);
+  background: rgba(234, 90, 72, 0.14);
+  color: #fff8f2;
+}
+
 .layer2-ui.is-ready .layer2-title,
 .layer2-ui.is-ready .layer2-lead,
-.layer2-ui.is-ready .layer2-body {
+.layer2-ui.is-ready .layer2-body,
+.layer2-ui.is-ready .layer2-enter {
   opacity: 1;
   transform: translateY(0);
 }

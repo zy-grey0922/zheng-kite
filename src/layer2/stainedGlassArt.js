@@ -1,5 +1,5 @@
 import gsap from 'gsap'
-import { Assets, Container, Graphics, Sprite } from 'pixi.js'
+import { Assets, Container, Graphics, Rectangle, Sprite } from 'pixi.js'
 import { createCrayonTexture } from '../paperTexture.js'
 import { loadMosaicSource } from './mosaicSource.js'
 import { buildGlassShards, jitterNearColor } from './glassMesh.js'
@@ -23,6 +23,7 @@ export async function createStainedGlassArt(app, hooks = {}) {
   const organic = glassStyle === 'organic'
   const root = new Container()
   root.eventMode = 'static'
+  root.interactiveChildren = false
   root.cursor = hooks.onEnterLayer3 ? 'pointer' : 'default'
 
   const art = new Container()
@@ -102,11 +103,13 @@ export async function createStainedGlassArt(app, hooks = {}) {
 
   layout()
 
+  const enterLayer3 = () => {
+    if (hooks.onEnterLayer3) hooks.onEnterLayer3()
+  }
   root.on('pointerover', () => setHover(true))
   root.on('pointerout', () => setHover(false))
-  root.on('pointertap', () => {
-    if (hooks.onEnterLayer3) hooks.onEnterLayer3()
-  })
+  root.on('pointertap', enterLayer3)
+  root.on('click', enterLayer3)
 
   function layout() {
     const sw = app.screen.width
@@ -165,16 +168,14 @@ export async function createStainedGlassArt(app, hooks = {}) {
     stringAnchor.x = -layoutW * 0.22
     stringAnchor.y = (Number.isFinite(maxHomeY) ? maxHomeY : layoutH * 0.35) - 36
 
-    // 命中区域
-    root.hitArea = {
-      contains(x, y) {
-        const lx = x - art.x
-        const ly = y - art.y
-        return (
-          Math.abs(lx) < layoutW * 0.55 && Math.abs(ly) < layoutH * 0.55
-        )
-      },
-    }
+    // 命中区域对齐实际整图矩形（root 本地坐标）
+    const pad = scale * 0.04
+    root.hitArea = new Rectangle(
+      art.x + imgX - scale * 0.5 - pad,
+      art.y + imgY - scale * 0.5 - pad,
+      scale + pad * 2,
+      scale + pad * 2,
+    )
   }
 
   /**
