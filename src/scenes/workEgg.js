@@ -21,7 +21,7 @@ export function createWorkEggScene() {
       accent: 0xfcfcfc,
     },
     dark: true,
-    layer3: null,
+    layer3: 'work-egg-l3',
     glassStyle: 'organic',
   })
 }

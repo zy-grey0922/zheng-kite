@@ -7,6 +7,7 @@ import { createAboutScene } from './scenes/about.js'
 import { createLayer2Scene } from './scenes/layer2.js'
 import { createLayer3Scene } from './scenes/layer3.js'
 import { createWorkEggScene } from './scenes/workEgg.js'
+import { createWorkEggL3Scene } from './scenes/workEggL3.js'
 import { createWorkVoiceScene } from './scenes/workVoice.js'
 import { createKaleidoProtoScene } from './scenes/kaleidoProto.js'
 
@@ -17,6 +18,7 @@ registerScene('about', createAboutScene)
 registerScene('layer2', createLayer2Scene)
 registerScene('layer3', createLayer3Scene)
 registerScene('work-egg', createWorkEggScene)
+registerScene('work-egg-l3', createWorkEggL3Scene)
 registerScene('work-voice', createWorkVoiceScene)
 registerScene('kaleido-proto', createKaleidoProtoScene)
 
@@ -43,6 +45,7 @@ function registryHas(name) {
       'layer2',
       'layer3',
       'work-egg',
+      'work-egg-l3',
       'work-voice',
       'kaleido-proto',
     ].includes(name)
