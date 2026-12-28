@@ -472,7 +472,7 @@ export async function createExploreDirector(app, hooks = {}) {
     const titles = {
       cat: '猫岛',
       egg: '保护煎蛋',
-      voice: '声语',
+      voice: '声音交互游戏',
       about: '关于',
     }
     workTitle.textContent = titles[next]

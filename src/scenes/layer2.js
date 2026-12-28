@@ -22,5 +22,6 @@ export function createLayer2Scene() {
     },
     dark: true,
     layer3: 'layer3',
+    glassStyle: 'organic',
   })
 }

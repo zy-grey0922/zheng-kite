@@ -9,16 +9,32 @@
  *   imageData: ImageData,
  *   bounds: { x0: number, y0: number, x1: number, y1: number },
  * }} source
- * @param {{ cols?: number, rows?: number }} [opts]
+ * @param {{
+ *   cols?: number,
+ *   rows?: number,
+ *   style?: 'grid' | 'organic',
+ *   siteCount?: number,
+ * }} [opts]
  */
 export function buildGlassShards(source, opts = {}) {
-  const cols = opts.cols ?? 9
-  const rows = opts.rows ?? 11
+  if (opts.style === 'organic') {
+    return buildOrganicShards(source, opts)
+  }
+  return buildGridShards(source, opts)
+}
+
+/**
+ * 规则花窗格
+ * @param {Parameters<typeof buildGlassShards>[0]} source
+ * @param {Parameters<typeof buildGlassShards>[1]} [opts]
+ */
+function buildGridShards(source, opts = {}) {
+  const cols = opts.cols ?? 10
+  const rows = opts.rows ?? 12
   const { width: iw, height: ih, imageData, bounds } = source
   const bw = bounds.x1 - bounds.x0
   const bh = bounds.y1 - bounds.y0
 
-  /** 抖动网格点（图归一化坐标） */
   /** @type {{ x: number, y: number }[][]} */
   const grid = []
   for (let j = 0; j <= rows; j++) {
@@ -27,8 +43,8 @@ export function buildGlassShards(source, opts = {}) {
     for (let i = 0; i <= cols; i++) {
       const u = i / cols
       const v = j / rows
-      const jx = i === 0 || i === cols ? 0 : (hash(i, j, 1) - 0.5) * 0.55 / cols
-      const jy = j === 0 || j === rows ? 0 : (hash(i, j, 2) - 0.5) * 0.55 / rows
+      const jx = i === 0 || i === cols ? 0 : (hash(i, j, 1) - 0.5) * 0.14 / cols
+      const jy = j === 0 || j === rows ? 0 : (hash(i, j, 2) - 0.5) * 0.14 / rows
       row.push({
         x: bounds.x0 + (u + jx) * bw,
         y: bounds.y0 + (v + jy) * bh,
@@ -46,40 +62,93 @@ export function buildGlassShards(source, opts = {}) {
       const b = grid[j][i + 1]
       const c = grid[j + 1][i + 1]
       const d = grid[j + 1][i]
-      const kind = (i + j) % 3
-
-      /** @type {{ x: number, y: number }[]} */
-      let poly
-      if (kind === 0) {
-        // 四边形
-        poly = [a, b, c, d]
-      } else if (kind === 1) {
-        // 两三角之一：上三角
-        poly = [a, b, c]
-        pushIfOpaque(shards, poly, imageData, iw, ih, i, j, 0)
-        poly = [a, c, d]
-        pushIfOpaque(shards, poly, imageData, iw, ih, i, j, 1)
-        continue
-      } else {
-        // 菱形倾向：取四边中点
-        const ab = mid(a, b)
-        const bc = mid(b, c)
-        const cd = mid(c, d)
-        const da = mid(d, a)
-        const ctr = mid(mid(a, c), mid(b, d))
-        poly = [ab, bc, cd, da]
-        // 中心小块
-        const inset = [
-          lerpPt(ctr, ab, 0.35),
-          lerpPt(ctr, bc, 0.35),
-          lerpPt(ctr, cd, 0.35),
-          lerpPt(ctr, da, 0.35),
-        ]
-        pushIfOpaque(shards, poly, imageData, iw, ih, i, j, 0)
-        pushIfOpaque(shards, inset, imageData, iw, ih, i, j, 1)
+      if ((i + j) % 8 === 0) {
+        pushIfOpaque(shards, [a, b, c], imageData, iw, ih, i, j, 0)
+        pushIfOpaque(shards, [a, c, d], imageData, iw, ih, i, j, 1)
         continue
       }
-      pushIfOpaque(shards, poly, imageData, iw, ih, i, j, 0)
+      pushIfOpaque(shards, [a, b, c, d], imageData, iw, ih, i, j, 0)
+    }
+  }
+
+  return shards
+}
+
+/**
+ * 有机彩窗：共享顶点铺满无缝；抖动 + 随机对角，切得更自由
+ * @param {Parameters<typeof buildGlassShards>[0]} source
+ * @param {Parameters<typeof buildGlassShards>[1]} [opts]
+ */
+function buildOrganicShards(source, opts = {}) {
+  const cols = opts.cols ?? 8
+  const rows = opts.rows ?? 9
+  const { width: iw, height: ih, imageData, bounds } = source
+  const bw = bounds.x1 - bounds.x0
+  const bh = bounds.y1 - bounds.y0
+
+  /** 共享顶点：大抖动 + 行错位，打破整齐格子感 */
+  /** @type {{ x: number, y: number }[][]} */
+  const grid = []
+  for (let j = 0; j <= rows; j++) {
+    /** @type {{ x: number, y: number }[]} */
+    const row = []
+    for (let i = 0; i <= cols; i++) {
+      const u = i / cols
+      const v = j / rows
+      const edge = i === 0 || i === cols || j === 0 || j === rows
+      const jx = edge ? 0 : (hash(i, j, 1) - 0.5) * 0.78 / cols
+      const jy = edge ? 0 : (hash(i, j, 2) - 0.5) * 0.78 / rows
+      const stagger = edge ? 0 : (j % 2 === 0 ? 0 : 0.28 / cols)
+      row.push({
+        x: bounds.x0 + (u + jx + stagger) * bw,
+        y: bounds.y0 + (v + jy) * bh,
+      })
+    }
+    grid.push(row)
+  }
+
+  /** @type {ReturnType<typeof makeShard>[]} */
+  const shards = []
+
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const a = grid[j][i]
+      const b = grid[j][i + 1]
+      const c = grid[j + 1][i + 1]
+      const d = grid[j + 1][i]
+      const roll = hash(i, j, 5)
+
+      if (roll < 0.18) {
+        // 格心辐射三/四三角，形状更碎更自由，仍铺满
+        const m = {
+          x:
+            a.x * 0.28 +
+            b.x * 0.28 +
+            c.x * 0.22 +
+            d.x * 0.22 +
+            (hash(i, j, 9) - 0.5) * bw * 0.04,
+          y:
+            a.y * 0.28 +
+            b.y * 0.28 +
+            c.y * 0.22 +
+            d.y * 0.22 +
+            (hash(i, j, 10) - 0.5) * bh * 0.04,
+        }
+        pushShardAlways(shards, [a, b, m], imageData, iw, ih, i, j, 0)
+        pushShardAlways(shards, [b, c, m], imageData, iw, ih, i, j, 1)
+        pushShardAlways(shards, [c, d, m], imageData, iw, ih, i, j, 2)
+        pushShardAlways(shards, [d, a, m], imageData, iw, ih, i, j, 3)
+        continue
+      }
+
+      // 随机对角方向，避免整齐棋盘
+      if (hash(i, j, 6) > 0.5) {
+        pushShardAlways(shards, [a, b, c], imageData, iw, ih, i, j, 0)
+        pushShardAlways(shards, [a, c, d], imageData, iw, ih, i, j, 1)
+      } else {
+        pushShardAlways(shards, [a, b, d], imageData, iw, ih, i, j, 0)
+        pushShardAlways(shards, [b, c, d], imageData, iw, ih, i, j, 1)
+      }
     }
   }
 
@@ -103,6 +172,36 @@ function pushIfOpaque(list, poly, imageData, iw, ih, i, j, sub) {
 }
 
 /**
+ * 采样失败时也尽量留块，避免内容区出现空洞
+ * @param {ReturnType<typeof makeShard>[]} list
+ * @param {{ x: number, y: number }[]} poly
+ * @param {ImageData} imageData
+ * @param {number} iw
+ * @param {number} ih
+ * @param {number} i
+ * @param {number} j
+ * @param {number} sub
+ */
+function pushShardAlways(list, poly, imageData, iw, ih, i, j, sub) {
+  let colors = samplePolygonColors(poly, imageData, iw, ih)
+  if (!colors) {
+    let cx = 0
+    let cy = 0
+    for (const p of poly) {
+      cx += p.x
+      cy += p.y
+    }
+    cx /= poly.length
+    cy /= poly.length
+    const c = samplePixel(imageData, iw, ih, cx, cy)
+    if (!c || c.r + c.g + c.b < 30) return
+    const hex = rgbToHex(c.r, c.g, c.b)
+    colors = { main: hex, shade: hex, hi: hex }
+  }
+  list.push(makeShard(poly, colors, i, j, sub))
+}
+
+/**
  * @param {{ x: number, y: number }[]} poly 图归一化
  * @param {{ main: number, shade: number, hi: number }} colors
  * @param {number} i
@@ -119,13 +218,19 @@ function makeShard(poly, colors, i, j, sub) {
   cx /= poly.length
   cy /= poly.length
   const local = poly.map((p) => ({ x: p.x - cx, y: p.y - cy }))
+  const seed = hash(i * 17 + sub, j * 13, 9)
+  // 原色为主，块间有可见色偏（飞起后的帆面也用）
+  const amp = seed > 0.65 ? 40 : 24
+  const main = jitterNearColor(colors.main, seed, amp)
+  const shade = jitterNearColor(colors.shade, seed * 0.91 + 0.05, amp * 0.8)
+  const hi = jitterNearColor(colors.hi, seed * 0.83 + 0.1, amp * 0.75)
   return {
     id: `${i}-${j}-${sub}`,
     cx,
     cy,
     verts: local,
-    colors,
-    seed: hash(i * 17 + sub, j * 13, 9),
+    colors: { main, shade, hi, base: colors.main },
+    seed,
   }
 }
 
@@ -173,10 +278,36 @@ function samplePolygonColors(poly, imageData, iw, ih) {
   const dark = samples[Math.floor(samples.length * 0.2)]
   const light = samples[Math.floor(samples.length * 0.85)]
 
-  const main = rgbToHex(r, g, b)
-  const shade = mixRgbHex(main, rgbToHex(dark.r, dark.g, dark.b), 0.45)
-  const hi = mixRgbHex(main, rgbToHex(light.r, light.g, light.b), 0.4)
-  return { main, shade, hi }
+  const base = rgbToHex(r, g, b)
+  // 原色为主，块与块之间在邻近色里轻抖（非常接近）
+  return { main: base, shade: rgbToHex(dark.r, dark.g, dark.b), hi: rgbToHex(light.r, light.g, light.b) }
+}
+
+/**
+ * 在原色附近抖一点：亮度/冷暖微调，保持同色系
+ * @param {number} hex
+ * @param {number} seed 0..1
+ * @param {number} [amount] 约 ±RGB
+ */
+export function jitterNearColor(hex, seed, amount = 22) {
+  const r = (hex >> 16) & 255
+  const g = (hex >> 8) & 255
+  const b = hex & 255
+  // 相关偏移，避免三色各奔东西
+  const u = seed * 2 - 1
+  const v = (hash(Math.floor(seed * 997), 3, 7) - 0.5) * 2
+  const warm = u * amount * 0.55
+  const lift = v * amount * 0.75
+  return rgbToHex(
+    clampByte(r + warm + lift),
+    clampByte(g + lift * 0.85 - warm * 0.15),
+    clampByte(b - warm * 0.65 + lift * 0.35),
+  )
+}
+
+/** @param {number} n */
+function clampByte(n) {
+  return Math.max(0, Math.min(255, Math.round(n)))
 }
 
 /**
@@ -229,23 +360,6 @@ function pointInPoly(x, y, poly) {
     if (intersect) inside = !inside
   }
   return inside
-}
-
-/**
- * @param {{ x: number, y: number }} a
- * @param {{ x: number, y: number }} b
- */
-function mid(a, b) {
-  return { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 }
-}
-
-/**
- * @param {{ x: number, y: number }} a
- * @param {{ x: number, y: number }} b
- * @param {number} t
- */
-function lerpPt(a, b, t) {
-  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
 }
 
 /**

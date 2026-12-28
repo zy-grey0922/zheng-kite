@@ -1,6 +1,24 @@
 import { Application } from 'pixi.js'
 import { createKaleidoscope } from '../explore/kaleidoscope.js'
 import { createStainedGlassArt } from '../layer2/stainedGlassArt.js'
+import { unlockChimes } from '../audio/chimes.js'
+
+/** 三个作品简介循环：猫岛 → 保护煎蛋 → 声音交互游戏 → 猫岛。 */
+const WORK_INTRO_CYCLE = [
+  { id: 'mao-dao', scene: 'layer2', label: '猫岛' },
+  { id: 'egg', scene: 'work-egg', label: '保护煎蛋' },
+  { id: 'voice', scene: 'work-voice', label: '声音交互游戏' },
+]
+
+/**
+ * @param {string} id
+ * @returns {{ scene: string, label: string }}
+ */
+function nextWorkIntro(id) {
+  const i = WORK_INTRO_CYCLE.findIndex((w) => w.id === id)
+  const next = WORK_INTRO_CYCLE[(i >= 0 ? i + 1 : 0) % WORK_INTRO_CYCLE.length]
+  return { scene: next.scene, label: next.label }
+}
 
 /**
  * 作品第二层共用壳：稀疏背景万花筒 + 左侧切分图 + 右侧文案
@@ -20,11 +38,14 @@ import { createStainedGlassArt } from '../layer2/stainedGlassArt.js'
  *   },
  *   dark?: boolean,
  *   layer3?: string | null,
+ *   glassStyle?: 'grid' | 'organic',
  * }} config
  */
 export function createWorkLayer2Scene(config) {
   const dark = config.dark !== false
   const layer3 = config.layer3 ?? null
+  const glassStyle = config.glassStyle ?? 'organic'
+  const next = nextWorkIntro(config.id)
 
   /** @type {Application | null} */
   let app = null
@@ -94,6 +115,7 @@ export function createWorkLayer2Scene(config) {
       try {
         art = await createStainedGlassArt(app, {
           sourceUrl: config.mosaicUrl,
+          glassStyle,
           onEnterLayer3: layer3
             ? () => {
                 api.go(layer3)
@@ -128,6 +150,11 @@ export function createWorkLayer2Scene(config) {
       ui.className = `layer2-ui${dark ? ' layer2-ui--dark' : ''}`
       ui.innerHTML = `
         <button type="button" class="layer2-back" data-action="back">返回</button>
+        <nav class="layer2-top-nav" aria-label="作品导航">
+          <button type="button" class="layer2-nav-link" data-action="next">${next.label}</button>
+          <span class="layer2-nav-sep" aria-hidden="true">|</span>
+          <button type="button" class="layer2-nav-link" data-action="about">关于我</button>
+        </nav>
         <aside class="layer2-copy">
           <h1 class="layer2-title">${config.title}</h1>
           <p class="layer2-lead">${config.lead}</p>
@@ -136,7 +163,14 @@ export function createWorkLayer2Scene(config) {
       `
       ui.querySelector('[data-action="back"]')?.addEventListener('click', () => {
         // 进入作品时已 saveExploreResume；回到开场万花筒同进度
+        unlockChimes()
         api.go('opening')
+      })
+      ui.querySelector('[data-action="next"]')?.addEventListener('click', () => {
+        api.go(next.scene)
+      })
+      ui.querySelector('[data-action="about"]')?.addEventListener('click', () => {
+        api.go('about')
       })
       root.appendChild(ui)
 

@@ -48,7 +48,7 @@ export const WORK_ENTRY = /** @type {const} */ ({
 export const WORK_TITLES = /** @type {const} */ ({
   cat: '猫岛',
   egg: '保护煎蛋',
-  voice: '声语',
+  voice: '声音交互游戏',
   about: '关于',
 })
 

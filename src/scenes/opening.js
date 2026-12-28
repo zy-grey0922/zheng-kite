@@ -9,6 +9,7 @@ import { attachKaleidoScrollCycle } from '../explore/kaleidoScrollCycle.js'
 import { createKaleidoscope } from '../explore/kaleidoscope.js'
 import { scrollPaletteBlueWhite } from '../explore/palettes.js'
 import { takeExploreResume } from '../explore/resumeState.js'
+import { createChimePlayer, unlockChimes } from '../audio/chimes.js'
 
 const PROMPT_DELAY_MS = 1000
 
@@ -42,12 +43,18 @@ export function createOpeningScene() {
   let kaleido = null
   /** @type {(() => void) | null} */
   let stopKaleido = null
+  /** @type {ReturnType<typeof createChimePlayer> | null} */
+  let chimes = null
+  let destroyed = false
+  let mountGen = 0
 
   /**
    * @param {HTMLElement} root
    * @param {{ go: (name: string) => void }} api
    */
   async function mount(root, api) {
+    destroyed = false
+    const gen = ++mountGen
     navApi = api
     sceneRoot = root
     root.classList.add('scene-opening')
@@ -56,40 +63,52 @@ export function createOpeningScene() {
     mountEl.className = 'opening-stage'
     root.appendChild(mountEl)
 
-    app = new Application()
-    await app.init({
+    const localApp = new Application()
+    app = localApp
+    await localApp.init({
       resizeTo: window,
       background: BG_BASE,
       antialias: true,
       autoDensity: true,
       resolution: window.devicePixelRatio || 1,
     })
-    mountEl.appendChild(app.canvas)
+    // HMR / 快速切页：init 期间已被 unmount
+    if (destroyed || gen !== mountGen || app !== localApp || !localApp.canvas) {
+      try {
+        localApp.destroy(true, { children: true })
+      } catch {
+        /* ignore */
+      }
+      if (app === localApp) app = null
+      return
+    }
+    mountEl.appendChild(localApp.canvas)
 
     // 从作品页返回：跳过开场，直接落到离开时的万花筒进度
     const pendingResume = takeExploreResume()
     if (pendingResume) {
-      stopHideCursor = hideCursor(app)
+      stopHideCursor = hideCursor(localApp)
       hud = createHud()
       root.appendChild(hud)
-      const k = createKaleidoscope(app, { centerYRatio: 0.46 })
+      const k = createKaleidoscope(localApp, { centerYRatio: 0.46 })
       startOpeningKaleido(k, pendingResume.scrollUnits)
       return
     }
 
-    background = createBackground(app, {
+    background = createBackground(localApp, {
       onColorBlend(t) {
         birds?.setSwapBlend?.(t)
         kite?.setPalette?.(t >= 0.5 ? 'lightBlue' : 'coldWhite')
       },
     })
-    girl = await createGirl(app, {
+    girl = await createGirl(localApp, {
       getKiteBody: () => kite?.bodyState ?? null,
     })
-    kite = createKite(app, {
+    if (destroyed || gen !== mountGen) return
+    kite = createKite(localApp, {
       getStringEnd: () => girl?.getHandPoint?.() ?? null,
     })
-    birds = createBirdFlock(app, {
+    birds = createBirdFlock(localApp, {
       getKiteBody: () => kite?.bodyState ?? null,
       getKiteHits: () => background?.getKiteHits() ?? 0,
     })
@@ -98,7 +117,7 @@ export function createOpeningScene() {
     if (import.meta.env.DEV) {
       window.__kiteBody = kite.bodyState
     }
-    stopHideCursor = hideCursor(app)
+    stopHideCursor = hideCursor(localApp)
 
     hud = createHud()
     root.appendChild(hud)
@@ -114,7 +133,7 @@ export function createOpeningScene() {
     el.className = 'opening-hud'
     el.innerHTML = `
       <nav class="opening-top-nav" aria-label="站点导航">
-        <button type="button" class="opening-nav-link" data-go="entry">快速入口</button>
+        <button type="button" class="opening-nav-link" data-go="layer2">快速入口</button>
         <span class="opening-nav-sep" aria-hidden="true">|</span>
         <button type="button" class="opening-nav-link" data-go="about">关于我</button>
       </nav>
@@ -159,6 +178,8 @@ export function createOpeningScene() {
   async function beginExploreTransition() {
     if (transitioning || !app || !kite || !birds) return
     transitioning = true
+    // 必须在这次点击手势里解锁，否则稍后播风铃会被浏览器拦住
+    unlockChimes()
     hud?.classList.add('is-flight')
     document.querySelector('.color-swap-btn')?.classList.add('is-hidden')
 
@@ -243,15 +264,25 @@ export function createOpeningScene() {
       for (let i = 0; i < 48; i++) k.tick(1)
     }
 
+    chimes?.stop()
+    chimes = createChimePlayer()
+    chimes.start()
+
     stopKaleido = () => {
       cycle.stop()
+      chimes?.stop()
+      chimes = null
       stopKaleido = null
     }
   }
 
   function unmount() {
+    destroyed = true
+    mountGen += 1
     transitioning = false
     stopKaleido?.()
+    chimes?.stop()
+    chimes = null
     if (promptTimer != null) {
       clearTimeout(promptTimer)
       promptTimer = null
