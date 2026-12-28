@@ -146,9 +146,6 @@ export function createWorkLayer2Scene(config) {
       window.addEventListener('resize', onResize)
 
       const bodyHtml = config.body.map((p) => `<p>${p}</p>`).join('')
-      const enterHtml = layer3
-        ? `<button type="button" class="layer2-enter" data-action="enter">进入下一层</button>`
-        : ''
       ui = document.createElement('div')
       ui.className = `layer2-ui${dark ? ' layer2-ui--dark' : ''}`
       ui.innerHTML = `
@@ -162,7 +159,6 @@ export function createWorkLayer2Scene(config) {
           <h1 class="layer2-title">${config.title}</h1>
           <p class="layer2-lead">${config.lead}</p>
           <div class="layer2-body">${bodyHtml}</div>
-          ${enterHtml}
         </aside>
       `
       ui.querySelector('[data-action="back"]')?.addEventListener('click', () => {
@@ -175,9 +171,6 @@ export function createWorkLayer2Scene(config) {
       })
       ui.querySelector('[data-action="about"]')?.addEventListener('click', () => {
         api.go('about')
-      })
-      ui.querySelector('[data-action="enter"]')?.addEventListener('click', () => {
-        if (layer3) api.go(layer3)
       })
       root.appendChild(ui)
 
