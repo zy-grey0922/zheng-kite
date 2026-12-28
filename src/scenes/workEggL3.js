@@ -1,18 +1,14 @@
-import * as pdfjs from 'pdfjs-dist'
-import pdfWorker from 'pdfjs-dist/build/pdf.worker.mjs?url'
+/** 保护煎蛋 · 第三层：预渲染页图整页滚动（避免 iframe / PDF.js 卡顿看不全） */
 
-/** 保护煎蛋 · 第三层：用 PDF.js 把页面画出来（iframe 在部分浏览器里空白） */
-
-pdfjs.GlobalWorkerOptions.workerSrc = pdfWorker
-
+const PAGES_BASE = `${import.meta.env.BASE_URL}assets/layer-3/egg/pages`
+const MANIFEST_URL = `${PAGES_BASE}/manifest.json`
 const PDF_URL = `${import.meta.env.BASE_URL}assets/layer-3/egg/intro.pdf`
 const VIDEO_URL = 'https://b23.tv/MaqSnF0'
+const DOC_CLASS = 'is-egg-l3'
 
 export function createWorkEggL3Scene() {
   /** @type {HTMLElement | null} */
   let page = null
-  /** @type {AbortController | null} */
-  let abort = null
 
   return {
     /**
@@ -20,16 +16,15 @@ export function createWorkEggL3Scene() {
      * @param {{ go: (name: string) => void }} api
      */
     mount(root, api) {
-      abort = new AbortController()
-      const { signal } = abort
+      document.documentElement.classList.add(DOC_CLASS)
+      document.body.classList.add(DOC_CLASS)
+      window.scrollTo(0, 0)
 
       page = document.createElement('div')
       page.className = 'egg-l3'
       page.innerHTML = `
-        <div class="egg-l3__scroll" data-scroll>
-          <p class="egg-l3__status" data-status>加载作品集…</p>
-          <div class="egg-l3__pages" data-pages></div>
-        </div>
+        <p class="egg-l3__status" data-status>加载作品集…</p>
+        <div class="egg-l3__pages" data-pages></div>
         <button type="button" class="egg-l3__back" data-action="back">返回</button>
         <a
           class="egg-l3__video"
@@ -45,11 +40,11 @@ export function createWorkEggL3Scene() {
 
       root.appendChild(page)
       requestAnimationFrame(() => page?.classList.add('is-ready'))
-      void renderPdf(page, signal)
+      void mountPages(page)
     },
     unmount() {
-      abort?.abort()
-      abort = null
+      document.documentElement.classList.remove(DOC_CLASS)
+      document.body.classList.remove(DOC_CLASS)
       page?.remove()
       page = null
     },
@@ -58,71 +53,34 @@ export function createWorkEggL3Scene() {
 
 /**
  * @param {HTMLElement} page
- * @param {AbortSignal} signal
  */
-async function renderPdf(page, signal) {
+async function mountPages(page) {
   const status = page.querySelector('[data-status]')
   const pagesEl = page.querySelector('[data-pages]')
   if (!(pagesEl instanceof HTMLElement)) return
 
   try {
-    const loadingTask = pdfjs.getDocument({
-      url: PDF_URL,
-      withCredentials: false,
-    })
-    signal.addEventListener('abort', () => {
-      try {
-        loadingTask.destroy()
-      } catch {
-        /* ignore */
-      }
-    })
-
-    const pdf = await loadingTask.promise
-    if (signal.aborted) {
-      await pdf.destroy()
-      return
-    }
+    const res = await fetch(MANIFEST_URL)
+    if (!res.ok) throw new Error(`manifest ${res.status}`)
+    /** @type {{ pages: { file: string, width: number, height: number }[] }} */
+    const manifest = await res.json()
+    if (!manifest.pages?.length) throw new Error('empty manifest')
 
     status?.remove()
 
-    for (let n = 1; n <= pdf.numPages; n++) {
-      if (signal.aborted) break
-      const pdfPage = await pdf.getPage(n)
-      if (signal.aborted) {
-        pdfPage.cleanup()
-        break
-      }
-
-      const base = pdfPage.getViewport({ scale: 1 })
-      const cssWidth = Math.min(window.innerWidth, 1100)
-      const scale = (cssWidth * (window.devicePixelRatio || 1)) / base.width
-      const viewport = pdfPage.getViewport({ scale })
-
-      const canvas = document.createElement('canvas')
-      canvas.className = 'egg-l3__page'
-      canvas.width = Math.floor(viewport.width)
-      canvas.height = Math.floor(viewport.height)
-      canvas.style.width = `${Math.floor(viewport.width / (window.devicePixelRatio || 1))}px`
-      canvas.style.height = `${Math.floor(viewport.height / (window.devicePixelRatio || 1))}px`
-
-      const ctx = canvas.getContext('2d')
-      if (!ctx) continue
-      await pdfPage.render({ canvasContext: ctx, viewport, canvas }).promise
-      pdfPage.cleanup()
-      if (signal.aborted) break
-      pagesEl.appendChild(canvas)
+    for (const item of manifest.pages) {
+      const img = document.createElement('img')
+      img.className = 'egg-l3__page'
+      img.src = `${PAGES_BASE}/${item.file}`
+      img.alt = '保护煎蛋作品集'
+      img.loading = 'eager'
+      img.decoding = 'async'
+      img.width = item.width
+      img.height = item.height
+      pagesEl.appendChild(img)
     }
-
-    if (!signal.aborted && !pagesEl.childElementCount) {
-      pagesEl.innerHTML =
-        `<p class="egg-l3__status">作品集未能显示。<a href="${PDF_URL}" target="_blank" rel="noopener noreferrer">打开 PDF</a></p>`
-    }
-
-    await pdf.destroy()
   } catch (err) {
-    if (signal.aborted) return
-    console.error('[work-egg-l3] pdf render failed', err)
+    console.error('[work-egg-l3] pages failed', err)
     if (status) {
       status.innerHTML = `作品集加载失败。<a href="${PDF_URL}" target="_blank" rel="noopener noreferrer">打开 PDF</a>`
     }
